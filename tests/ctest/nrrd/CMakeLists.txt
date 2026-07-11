@@ -30,3 +30,6 @@ teem_add_test(nrrd_origin)
 
 teem_create_test_bin(nrrd_kindsnone tkindsnone.c USE_TMPDIR)
 teem_add_test(nrrd_kindsnone)
+
+teem_create_test_bin(nrrd_datafilelast tdatafilelast.c USE_TMPDIR)
+teem_add_test(nrrd_datafilelast)
