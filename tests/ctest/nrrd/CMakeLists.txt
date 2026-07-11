@@ -27,3 +27,6 @@ teem_add_test(nrrd_parseoverflow)
 
 teem_create_test_bin(nrrd_origin torigin.c)
 teem_add_test(nrrd_origin)
+
+teem_create_test_bin(nrrd_kindsnone tkindsnone.c USE_TMPDIR)
+teem_add_test(nrrd_kindsnone)
