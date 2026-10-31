@@ -278,6 +278,12 @@ MY_UNRRDU_MAP(MY_UNRRDU_DECLARE)
     return 1;                                                                           \
   }
 
+// making failing with an error a little more concise (need at least one vararg!)
+#define MY_ERR(FMT, ...)                                                                \
+  fprintf(stderr, (FMT), __VA_ARGS__);                                                  \
+  airMopError(mop);                                                                     \
+  return 1
+
 #ifdef __cplusplus
 }
 #endif
