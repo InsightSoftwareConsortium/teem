@@ -20,12 +20,12 @@
 #include "unrrdu.h"
 #include "privateUnrrdu.h"
 
-#define INFO "Change comment contents in a C99 input file"
+#define INFO "Change comment or string contents in a C99 input file"
 static const char *unu_uncmtInfoL
   = (INFO
      ". By default comments are wholly excised, but it is also possible to preserve "
      "comment delimiters while over-writing comment contents. "
-     "This command can also change contents of string literals in a "
+     "This command can also blank out string literals, or alter their contents in a "
      "very particular way. This is all motivated by a class GLK teaches, wherein "
      "students are not to use types \"float\" or \"double\" directly (but rather a "
      "class-specific \"real\" typedef). Grepping for \"float\" and \"double\" gives "
@@ -112,7 +112,7 @@ nfdsChar(unsigned int *floatCountP, unsigned int *doubleCountP, int ci) {
 }
 
 /*
-Does the uncommenting.
+Does the uncommenting and the string manipulation
 Issues to fix:
 -- does not handle \ newline continuation in the middle of starting / * or
    ending * / delimiter of comment.
@@ -120,8 +120,8 @@ Issues to fix:
 -- Totally ignorant about Unicode!
 */
 static int
-uncomment(const char *me, const char *nameOut, int nixcmt, const char *cmtSub, int nfds,
-          const char *nameIn) {
+procfile(const char *me, const char *nameOut, int nixcmt, const char *cmtSub,
+         int blankString, int nfds, const char *nameIn) {
   airArray *mop;
   FILE *fin, *fout;
   int ci /* char in */, co /* char out */, state /* of scanner */;
@@ -191,7 +191,12 @@ uncomment(const char *me, const char *nameOut, int nixcmt, const char *cmtSub, i
      : (csLen /* */                                                                     \
           ? (csIdx = (csIdx + 1) % csLen, cmtSub[csIdx])                                \
           : (CI)))
-#define STR_SUB(CI) (nfds ? nfdsChar(&floatCount, &doubleCount, (CI)) : (CI))
+#define STR_SUB(CI)                                                                     \
+  (blankString /* nothing of string content survives */                                 \
+     ? ' '                                                                              \
+     : (nfds /* just here to prevent float or double from appearing */                  \
+          ? nfdsChar(&floatCount, &doubleCount, (CI))                                   \
+          : (CI)))   /* do not meddle with string contents */
   state = stateElse; /* start in straight copying mode */
   while ((ci = fgetc(fin)) != EOF) {
     /* job of uncommenting is to:
@@ -341,11 +346,11 @@ unu_uncmtMain(int argc, const char **argv, const char *me, const hestParm *_hpar
   hestOptAdd_1_String(
     &hopt, "cs", "cmtsub", &cmtSubst, "",
     /* the \t character is turned by hest into non-breaking space */
-    "Given a non-empty string, those characters are looped through to replace the "
-    "non-white space characters in its contents; EXCEPT if a length-2 string of a "
-    "repeating character is given, (e.g. \"-cs\txx\") in which case the string contents "
-    "are preserved (contrary to the intended purpose of this command). To preserve "
-    "comment delimiters but turn comments entirely into whitespace, use "
+    "Given a non-empty string here, its characters are looped through to replace the "
+    "non-white-space characters within comments; EXCEPT if a length-2 string of a "
+    "repeating character is given, (e.g. \"-cs\txx\") in which case the comment "
+    "contents are preserved (contrary to the intended purpose of this command). To "
+    "preserve comment delimiters but turn comments entirely into whitespace, use "
     "-cs\t\"\t\". To remove the comment delimiters and turn comment contents into "
     "whitespace (the default), pass an empty string here.");
   int nfds;
@@ -359,6 +364,12 @@ unu_uncmtMain(int argc, const char **argv, const char *me, const hestParm *_hpar
     "turning them into \"floaT\" and \"doublE\". This functionality is part of the "
     "motivation for this command to exist, but the behavior is weird enough to be off "
     "by default.");
+  int blankStrings;
+  hestOptAdd_Flag(
+    &hopt, "bs", &blankStrings,
+    "If this is used, all strings contents are turned to space (an overkill version of "
+    "-nfds). String delimiters cannot be removed, only their contents blanked out. This "
+    "option cannot be used together with -nfds.");
   char *nameIn;
   hestOptAdd_1_String(&hopt, NULL, "fileIn", &nameIn, NULL,
                       "Single input file to read; use \"-\" for stdin");
@@ -373,14 +384,20 @@ unu_uncmtMain(int argc, const char **argv, const char *me, const hestParm *_hpar
   airArray *mop = unrrduMopNew(hopt, hparm);
   // char *err;
 
-  int nosub = (2 == strlen(cmtSubst) && cmtSubst[0] == cmtSubst[1]);
-  if (uncomment(me, nameOut,             /* */
-                !strlen(cmtSubst),       /* nixcmt is true iff cmtSubst is empty */
-                nosub ? NULL : cmtSubst, /* */
-                nfds, nameIn)) {
-    fprintf(stderr, "%s: something went wrong\n", me);
-    airMopError(mop);
-    return 1;
+  if (blankStrings && nfds) {
+    MY_ERR(
+      "%s: cannot use both -bs (to blank out string literals) and -nfds (to prevent "
+      "\"float\" or \"double\" from appearing in strings but otherwise preserve their "
+      "content)\n",
+      me);
+  }
+
+  int noCmtSub = (2 == strlen(cmtSubst) && cmtSubst[0] == cmtSubst[1]);
+  if (procfile(me, nameOut,                /* */
+               !strlen(cmtSubst),          /* nixcmt is true iff cmtSubst is empty */
+               noCmtSub ? NULL : cmtSubst, /* */
+               blankStrings, nfds, nameIn)) {
+    MY_ERR("%s: something went wrong\n", me);
   }
 
   airMopOkay(mop);
