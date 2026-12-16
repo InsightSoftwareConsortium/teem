@@ -50,16 +50,17 @@
 #endif
 
 #if defined(TEEM_HAS_PRINTF_L_WIN)
-/* _snprintf_l leaves the buffer unterminated and returns -1 when the output
-   does not fit; these restore the C99 snprintf contract that the rest of
-   nrrdSprint[] follows (always terminate, return the would-be length). */
+/* _snprintf_l returns -1 when the output does not fit, and leaves the buffer
+   unterminated both then and when the output exactly fills it; these restore the C99
+   snprintf contract that the rest of nrrdSprint[] follows (always terminate, return the
+   would-be length). */
 static int
 myVsnprintfCLoc(char *str, size_t strSize, const char *fmt, _locale_t cloc, va_list ap) {
   va_list ap2;
   int ret;
   va_copy(ap2, ap);
   ret = _vsnprintf_l(str, strSize, fmt, cloc, ap);
-  if (ret < 0) {
+  if (ret < 0 || (size_t)ret >= strSize) {
     if (strSize) {
       str[strSize - 1] = '\0';
     }
