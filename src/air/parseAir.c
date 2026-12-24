@@ -49,17 +49,13 @@
 #  if TEEM_PTHREAD
 #    include <pthread.h>
 #  endif
-/* Cached locale for locale-independent strtod_l; created once.  Only
-   LC_NUMERIC is "C": the other categories follow the global locale so a
-   uselocale() swap does not change ctype or collation behavior. */
+/* Cached "C" locale for locale-independent strtod_l; created once.  With no base
+   locale every category is "C", for which glibc returns a static object instead of
+   allocating one that would still be in use at exit. */
 static locale_t myCLocale = (locale_t)0;
 static void
 myCLocaleInit(void) {
-  locale_t base = duplocale(LC_GLOBAL_LOCALE);
-  myCLocale = newlocale(LC_NUMERIC_MASK, "C", base);
-  if (!myCLocale && base) {
-    freelocale(base);
-  }
+  myCLocale = newlocale(LC_NUMERIC_MASK, "C", (locale_t)0);
 }
 static locale_t
 myCLocaleGet(void) {
